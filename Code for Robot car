@@ -1,0 +1,115 @@
+;; LC-3 assembly code for Robot Car 
+;; NAME: AIMEE DARLENE IZERE
+;;
+;; The two sensor values LR are placed in the Line Sensor Data Register (LSDR),
+;; a memory-mapped device register.
+;; The LSDR is mapped to LC-3 address 0x4000.
+;; Bits 1-0 correspond to the LR sensor values.
+;; The remaining bits of the LSDR are unused.
+;; You should ignore Bits 15-2.
+;;
+;; Wheel Drive Control Register (WDCR).
+;; This is an output register mapped to address 0x4010.
+;; Bits 3-0 control the left-front, right-front, left-rear,
+;; and right-rear motors respectively. For each of these control bits,
+;; setting it to zero moves it forward and setting it to one moves it
+;; backward.
+;; For example, the binary value 0000 would steer the car forward and
+;; the value 1010 would cause the car to turn to the left.
+;; Bits 15-4 of WDCR are unused. You can write to WDCR
+;; by storing the value you wish to address 0x4010.
+
+; set the starting address at location x3000
+.orig x3000
+
+;; main loop Label
+
+CHECK_SENSORS
+	LDI R0, LSDR ; load data from sensor register LSDR
+	;; Mask LR sensor inputs
+	AND R0,R0,#3 		; R0 = LOWER 2 BITS SENSOR inputs ONLY
+	ADD R1, R0, #-3 	; LR = 11 means on track
+                				; So, if R1 = R0- 3 = 0, on the track
+	BRz DRIVE_STRAIGHT 	; command drive straight
+
+	;; test LR = 01 = 1 in Binary
+	ADD R1, R0, #-1  	; if LR= 01 (off track to left), turn right
+	BRz TURN_RIGHT		; if R1 = R0 - 1 = 0, then off track to left
+ 
+	;; test LR = 10 = 2 in Binary 
+	ADD R1, R0, #-2  	; if LR = 10 (off track to right), turn left
+	BRz TURN_LEFT		; if R1 = R0 - 2 = 0, then off track to right
+
+	;; if LR = 00 (completely off track), then call the funtion TURN_WHAT
+	ADD R1, R0, #0		; R1 = R0
+	BRz TURN_WHAT
+
+	BR CHECK_SENSORS	;; loop back to read sensors again
+
+DRIVE_STRAIGHT
+	AND R0, R0, #0  	; R0 = 0
+	ADD R0, R0, #0		 ; R0 = R0
+	STI R0, WDCR		; Store R0 to memory location WDCR = x4010
+	ST R0, LAST_COMMAND	; store R0 as the last command
+	BR CHECK_SENSORS	; read sensors again
+
+TURN_LEFT
+ 
+;; Turn left: Left wheels move forward, right wheels reverse
+;; Binary: 1001 = left-front and left-rear move forward, right-front and right-rear reverse
+	AND R0, R0, #0		;; Reset R0 to 0
+	ADD R0, R0, #9   	;; 1001 = 9 In decimal
+	STI R0, WDCR		;; Store R0 to memory Location x4010
+	ST R0, LAST_COMMAND	;; Store R0 as the last command  
+	BR CHECK_SENSORS	;; Read sensors again
+
+
+TURN_RIGHT
+;;Turn right: right wheels move forward, left wheels reverse
+;;Binary = 0101 = left-front and left-rear move forward, right-front and rear-front reverse
+	AND R0, R0, #0		;; Reset R0 to 0
+	ADD R0,R0, #6    	;; 0110 = 6 in decimal
+	STI R0, WDCR		;; Store R0 to memeory location x4010
+	ST R0, LAST_COMMAND	;; Store R0 as the last command
+	BR CHECK_SENSORS	;; read sensors again
+
+TURN_WHAT
+;; If both sensors are off track, alternate between left and right turns
+	LDI R0, LAST_COMMAND	; Load the last command into R0
+	ADD R1, R0, #-6		;Check if the last command was turning right
+	BRz TURN_LEFT_FROM_OFF	; if true, then turn left
+
+	; Otherwise turn right until finds the track again. 
+	; The following instructions are the same as in TURN_RIGHT
+	AND R0, R0, #0
+	ADD R0, R0, #6
+	STI R0, WDCR
+	ST R0, LAST_COMMAND
+	BR CHECK_SENSORS
+
+;; Define TURN_LEFT_FROM_OFF
+TURN_LEFT_FROM_OFF		;; The following instructions are the same as in TURN_LEFT
+	AND R0, R0, #0
+	ADD R0, R0, #9
+	STI R0, WDCR
+	ST R0, LAST_COMMAND
+	BR CHECK_SENSORS
+
+	 
+HALT
+
+;; The following section will be data definition
+;; LAST_COMMAND was initialized to go straight.
+;; It should be used to store the last motor commands.
+
+LAST_COMMAND
+	.FILL x0000      ;; initiatilized to go straight
+
+;;; Don't change the following definitions for sensors and motor commands
+LSDR
+	.FILL x4000   	;; Line sensor Data Register address
+WDCR
+	.FILL x4010   	;; Wheel drive control Register address
+
+;; You always need the following instruction to end the program
+.END
